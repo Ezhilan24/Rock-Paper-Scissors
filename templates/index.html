@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rock Paper Scissors - AI Battle</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;700&display=swap" rel="stylesheet">
+    <!-- MediaPipe dependencies -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/vision_bundle.js"
+        crossorigin="anonymous"></script>
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #1e0533 0%, #11011c 100%);
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --card-border: rgba(255, 255, 255, 0.1);
+            --primary: #8b5cf6;
+            --secondary: #ec4899;
+            --text: #ffffff;
+            --glass: blur(10px);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .game-card {
+            background: var(--card-bg);
+            backdrop-filter: var(--glass);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            padding: 3rem 2rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            background: linear-gradient(to right, #c084fc, #f472b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        p.subtitle {
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 2rem;
+        }
+
+        .mode-toggle {
+            margin-bottom: 2rem;
+        }
+
+        .mode-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            font-family: inherit;
+            transition: all 0.3s;
+        }
+
+        .mode-btn.active {
+            background: var(--primary);
+            border-color: var(--primary);
+        }
+
+        .choices {
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .choice-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--card-border);
+            border-radius: 20px;
+            padding: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 100px;
+            height: 100px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .choice-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-5px);
+            border-color: var(--primary);
+            box-shadow: 0 10px 20px -10px var(--primary);
+        }
+
+        .emoji {
+            font-size: 2.5rem;
+            margin-bottom: 0.25rem;
+            display: block;
+        }
+
+        .label {
+            font-size: 0.85rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        /* Camera Styles */
+        #camera-container {
+            position: relative;
+            width: 480px;
+            height: 360px;
+            margin: 0 auto 2rem;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            display: none;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        #webcam {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transform: scaleX(-1);
+            /* Mirror effect */
+        }
+
+        #gesture-output {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.6);
+            padding: 0.5rem 1rem;
+            border-radius: 10px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            backdrop-filter: blur(4px);
+        }
+
+        #countdown {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 5rem;
+            font-weight: 900;
+            text-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            z-index: 10;
+        }
+
+        /* Results */
+        .result-area {
+            margin-top: 2rem;
+            padding-top: 2rem;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            animation: fadeIn 0.5s ease-out;
+            display: none;
+        }
+
+        .result-title {
+            font-size: 2rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+        }
+
+        .win {
+            color: #4ade80;
+            text-shadow: 0 0 20px rgba(74, 222, 128, 0.3);
+        }
+
+        .lose {
+            color: #f87171;
+            text-shadow: 0 0 20px rgba(248, 113, 113, 0.3);
+        }
+
+        .tie {
+            color: #fbbf24;
+            text-shadow: 0 0 20px rgba(251, 191, 36, 0.3);
+        }
+
+        .battle-display {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 2rem;
+            margin-top: 1rem;
+        }
+
+        .player-side {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 1rem;
+            border-radius: 16px;
+            min-width: 120px;
+        }
+
+        .vs {
+            font-weight: 900;
+            font-size: 1.5rem;
+            color: rgba(255, 255, 255, 0.3);
+            font-style: italic;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="game-card">
+            <h1>Rock Paper Scissors</h1>
+            <p class="subtitle">Battle the AI with Hand Gestures!</p>
+
+            <div class="mode-toggle">
+                <button id="btn-click-mode" class="mode-btn active" onclick="setMode('click')">🖱️ Click Mode</button>
+                <button id="btn-camera-mode" class="mode-btn" onclick="setMode('camera')">📷 Camera Mode</button>
+            </div>
+
+            <!-- MANUAL MODE AREA -->
+            <div id="manual-area" class="choices">
+                <button onclick="play('rock')" class="choice-btn">
+                    <span class="emoji">🪨</span>
+                    <span class="label">Rock</span>
+                </button>
+                <button onclick="play('paper')" class="choice-btn">
+                    <span class="emoji">📄</span>
+                    <span class="label">Paper</span>
+                </button>
+                <button onclick="play('scissors')" class="choice-btn">
+                    <span class="emoji">✂️</span>
+                    <span class="label">Scissors</span>
+                </button>
+            </div>
+
+            <!-- CAMERA MODE AREA -->
+            <div id="camera-container">
+                <video id="webcam" autoplay playsinline></video>
+                <div id="gesture-output">Waiting for camera...</div>
+                <div id="countdown"></div>
+                <button id="start-battle-btn" onclick="startCountdown()"
+                    style="position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); padding: 10px 20px; font-size: 1.2rem; border-radius: 12px; background: #ec4899; color: white; border: none; cursor: pointer; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: none;">
+                    🏁 Start Battle
+                </button>
+            </div>
+
+            <div id="result-area" class="result-area">
+                <div id="result-text" class="result-title"></div>
+
+                <div class="battle-display">
+                    <div class="player-side">
+                        <div style="font-size: 0.8rem; margin-bottom: 0.5rem; opacity: 0.6;">YOU</div>
+                        <div id="user-emoji" style="font-size: 3rem;"></div>
+                        <div id="user-name" style="font-size: 0.9rem; font-weight: bold;"></div>
+                    </div>
+
+                    <div class="vs">VS</div>
+
+                    <div class="player-side">
+                        <div style="font-size: 0.8rem; margin-bottom: 0.5rem; opacity: 0.6;">AI</div>
+                        <div id="computer-emoji" style="font-size: 3rem;"></div>
+                        <div id="computer-name" style="font-size: 0.9rem; font-weight: bold;"></div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 2rem;">
+                    <button onclick="resetGame()"
+                        style="background:none; border:none; color: rgba(255,255,255,0.5); cursor:pointer; font-size: 0.9rem; border-bottom: 1px dotted currentColor;">
+                        Play Again
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { FilesetResolver, HandLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0";
+
+        let handLandmarker = undefined;
+        let webcamRunning = false;
+        let lastVideoTime = -1;
+        let results = undefined;
+        let gameActive = true;
+        let isBattling = false;
+
+        // Mode state
+        window.setMode = (mode) => {
+            const manualArea = document.getElementById('manual-area');
+            const cameraContainer = document.getElementById('camera-container');
+            const btnClick = document.getElementById('btn-click-mode');
+            const btnCam = document.getElementById('btn-camera-mode');
+            const startBtn = document.getElementById('start-battle-btn');
+
+            if (mode === 'camera') {
+                manualArea.style.display = 'none';
+                cameraContainer.style.display = 'block';
+                btnClick.classList.remove('active');
+                btnCam.classList.add('active');
+                if (!isBattling) startBtn.style.display = 'inline-block';
+                enableCam();
+            } else {
+                manualArea.style.display = 'flex';
+                cameraContainer.style.display = 'none';
+                btnClick.classList.add('active');
+                btnCam.classList.remove('active');
+                startBtn.style.display = 'none';
+                disableCam();
+            }
+            // Reset results when switching modes
+            document.getElementById('result-area').style.display = 'none';
+        }
+
+        // 1. Initialize Hand Landmarker
+        const createHandLandmarker = async () => {
+            const vision = await FilesetResolver.forVisionTasks(
+                "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.0/wasm"
+            );
+            handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                    modelAssetPath: `https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task`,
+                    delegate: "GPU"
+                },
+                runningMode: "VIDEO",
+                numHands: 1
+            });
+        };
+        createHandLandmarker();
+
+        // 2. Webcam Logic
+        const video = document.getElementById("webcam");
+        const gestureOutput = document.getElementById("gesture-output");
+
+        async function enableCam() {
+            if (!handLandmarker) {
+                console.log("Wait for handLandmarker to load before enabling webcam");
+                return;
+            }
+
+            if (webcamRunning === true) {
+                webcamRunning = false;
+                // Just restart logic if needed, but here we just ensure stream is active
+            }
+
+            const constraints = { video: true };
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                video.srcObject = stream;
+                video.addEventListener("loadeddata", predictWebcam);
+                webcamRunning = true;
+                gestureOutput.innerText = "Show your hand!";
+                startGestureLoop();
+            } catch (err) {
+                console.error(err);
+                gestureOutput.innerText = "Camera denied";
+            }
+        }
+
+        function disableCam() {
+            webcamRunning = false;
+            if (video.srcObject) {
+                const tracks = video.srcObject.getTracks();
+                tracks.forEach(track => track.stop());
+                video.srcObject = null;
+            }
+        }
+
+        let detectedGesture = "none";
+
+        async function predictWebcam() {
+            if (!webcamRunning) return;
+
+            let startTimeMs = performance.now();
+            if (lastVideoTime !== video.currentTime) {
+                lastVideoTime = video.currentTime;
+                results = handLandmarker.detectForVideo(video, startTimeMs);
+            }
+
+            if (results.landmarks && results.landmarks.length > 0) {
+                const landmarks = results.landmarks[0];
+                const gesture = countFingersAndPredict(landmarks);
+
+                detectedGesture = gesture;
+                if (!isBattling) {
+                    gestureOutput.innerText = `Detected: ${gesture.toUpperCase()}`;
+                } else {
+                    gestureOutput.innerText = "???";
+                }
+            } else {
+                gestureOutput.innerText = "Show your hand...";
+                detectedGesture = "unknown";
+            }
+
+            if (webcamRunning) {
+                window.requestAnimationFrame(predictWebcam);
+            }
+        }
+
+        // Simple heuristic for Rock/Paper/Scissors
+        function countFingersAndPredict(landmarks) {
+            // Finger tip indices: 8 (Index), 12 (Middle), 16 (Ring), 20 (Pinky)
+            // Thumb tip: 4. Check if tip is to the right/left of IP joint (3) depending on hand.
+
+            // Simplified: Check if tip y is lower (higher in screen) than pip y (joint below)
+            const tips = [8, 12, 16, 20];
+            const pips = [6, 10, 14, 18];
+
+            let extendedCount = 0;
+
+            // Check fingers
+            for (let i = 0; i < 4; i++) {
+                if (landmarks[tips[i]].y < landmarks[pips[i]].y) {
+                    extendedCount++;
+                }
+            }
+
+            // Check thumb (simplified x-axis check often flaky, let's stick to fingers for main logic or use simple distance)
+            // Using a simpler extended finger count mapping:
+            // 0 fingers = Rock
+            // 2 fingers (Index+Middle) = Scissors
+            // 4-5 fingers = Paper
+
+            if (extendedCount === 0) return "rock";
+            if (extendedCount >= 4) return "paper";
+            if (extendedCount === 2) return "scissors";
+
+            return "unknown";
+        }
+
+        window.startCountdown = () => {
+            if (isBattling) return;
+            isBattling = true;
+
+            // Hide previous results
+            document.getElementById('result-area').style.display = 'none';
+            document.getElementById('start-battle-btn').style.display = 'none';
+
+            const countdownEl = document.getElementById("countdown");
+            let count = 3;
+            countdownEl.innerText = count;
+
+            const interval = setInterval(() => {
+                count--;
+                if (count > 0) {
+                    countdownEl.innerText = count;
+                } else {
+                    // GO!
+                    clearInterval(interval);
+                    countdownEl.innerText = "SHOOT!";
+
+                    // Small delay to let user see "SHOOT" then capture
+                    setTimeout(() => {
+                        captureAndPlay();
+                        countdownEl.innerText = "";
+                        isBattling = false;
+                        document.getElementById('start-battle-btn').style.display = 'inline-block';
+                    }, 500);
+                }
+            }, 1000);
+        }
+
+        function captureAndPlay() {
+            if (detectedGesture === "unknown" || detectedGesture === "none") {
+                alert("Could not detect a valid hand gesture! Try again.");
+                return;
+            }
+            play(detectedGesture);
+        }
+
+        // Logic for playing (used by both buttons and camera)
+        window.play = async (choice) => {
+            // Hide previous results if manual
+            if (!isBattling) document.getElementById('result-area').style.display = 'none';
+
+            try {
+                const response = await fetch('/api/play', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ choice: choice })
+                });
+                const data = await response.json();
+
+                // Show Result
+                const resArea = document.getElementById('result-area');
+                const resText = document.getElementById('result-text');
+                const userEmoji = document.getElementById('user-emoji');
+                const userName = document.getElementById('user-name');
+                const compEmoji = document.getElementById('computer-emoji');
+                const compName = document.getElementById('computer-name');
+
+                resText.className = "result-title " + data.result_class;
+                resText.innerText = data.result_text;
+
+                userEmoji.innerText = data.user_emoji;
+                userName.innerText = data.user_name;
+                compEmoji.innerText = data.computer_emoji;
+                compName.innerText = data.computer_name;
+
+                resArea.style.display = 'block';
+
+            } catch (e) {
+                console.error(e);
+            }
+        };
+
+        window.resetGame = () => {
+            document.getElementById('result-area').style.display = 'none';
+            isBattling = false;
+
+            const btnCam = document.getElementById('btn-camera-mode');
+            const startBtn = document.getElementById('start-battle-btn');
+
+            if (btnCam.classList.contains('active')) {
+                startBtn.style.display = 'inline-block';
+            } else {
+                startBtn.style.display = 'none';
+            }
+            document.getElementById('countdown').innerText = "";
+        };
+
+        // Initial state
+        setMode('click');
+
+    </script>
+</body>
+
+</html>
